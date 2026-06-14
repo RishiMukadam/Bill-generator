@@ -34,6 +34,7 @@ const authenticateToken = (req, res, next) => {
 // Login Route
 app.post('/api/login', async (req, res) => {
   const { username, password } = req.body;
+  console.log('Login attempt for username:', username);
   
   try {
     const { data: user, error } = await supabase
@@ -42,14 +43,25 @@ app.post('/api/login', async (req, res) => {
       .eq('username', username)
       .single();
 
-    if (error || !user) return res.status(401).json({ error: 'Invalid credentials' });
+    if (error) {
+      console.error('Supabase error during login:', error);
+      return res.status(401).json({ error: 'Invalid credentials' });
+    }
+
+    if (!user) {
+      console.log('User not found in Supabase');
+      return res.status(401).json({ error: 'Invalid credentials' });
+    }
 
     const validPassword = bcrypt.compareSync(password, user.password);
+    console.log('Password valid:', validPassword);
+    
     if (!validPassword) return res.status(401).json({ error: 'Invalid credentials' });
 
     const token = jwt.sign({ id: user.id, username: user.username }, JWT_SECRET, { expiresIn: '24h' });
     res.json({ token });
   } catch (err) {
+    console.error('Catch block error during login:', err);
     res.status(500).json({ error: err.message });
   }
 });
@@ -218,7 +230,8 @@ app.post('/api/invoices', authenticateToken, async (req, res) => {
       description: item.description,
       quantity: item.quantity,
       unit_price: item.unit_price,
-      amount: item.amount
+      amount: item.amount,
+      unit: item.unit || 'kg'
     }));
 
     const { error: itemsErr } = await supabase.from('invoice_items').insert(itemsToInsert);

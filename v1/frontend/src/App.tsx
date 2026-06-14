@@ -1,10 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useReactToPrint } from 'react-to-print';
-import { FilePlus, History, LayoutDashboard, Package, Plus, Trash2, Download, LogOut } from 'lucide-react';
+import { FilePlus, History, LayoutDashboard, Plus, Trash2, Download, LogOut } from 'lucide-react';
 import InvoiceTemplate from './components/InvoiceTemplate';
 import Dashboard from './components/dashboard/Dashboard';
 import BottomNav from './components/layout/BottomNav';
-import ProductCatalog from './components/products/ProductCatalog';
 import InvoiceHistory from './components/history/InvoiceHistory';
 import Login from './components/auth/Login';
 import './App.css';
@@ -23,12 +22,11 @@ function App() {
   const [view, setView] = useState('dashboard');
   const [buyers, setBuyers] = useState([]);
   const [invoices, setInvoices] = useState([]);
-  const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(false);
 
   // New Invoice State
   const [selectedBuyer, setSelectedBuyer] = useState({ name: '', gst_id: '', contact: '', address: '' });
-  const [items, setItems] = useState([{ description: '', quantity: 1, unit_price: 0, amount: 0 }]);
+  const [items, setItems] = useState([{ description: '', quantity: 1, unit: 'kg', unit_price: 0, amount: 0 }]);
   const [taxRate, setTaxRate] = useState(18);
   const [invoiceToPrint, setInvoiceToPrint] = useState(null);
 
@@ -39,7 +37,6 @@ function App() {
     if (token) {
       fetchBuyers();
       fetchInvoices();
-      fetchProducts();
     }
   }, [token]);
 
@@ -71,27 +68,14 @@ function App() {
     } catch (e) {}
   };
 
-  const fetchProducts = async () => {
-    try {
-      const res = await fetch(`${API_URL}/products`, { headers: authHeader() });
-      if (res.status === 401 || res.status === 403) return handleLogout();
-      const data = await res.json();
-      setProducts(data);
-    } catch (e) {}
-  };
-
   const handleAddItem = () => {
-    setItems([...items, { description: '', quantity: 1, unit_price: 0, amount: 0 }]);
+    setItems([...items, { description: '', quantity: 1, unit: 'kg', unit_price: 0, amount: 0 }]);
   };
 
   const handleItemChange = (index, field, value) => {
     const newItems = [...items];
     newItems[index][field] = value;
-    if (field === 'description') {
-      const prod = products.find(p => p.name === value);
-      if (prod) newItems[index].unit_price = prod.default_price;
-    }
-    if (field === 'quantity' || field === 'unit_price' || field === 'description') {
+    if (field === 'quantity' || field === 'unit_price') {
       newItems[index].amount = (newItems[index].quantity || 0) * (newItems[index].unit_price || 0);
     }
     setItems(newItems);
@@ -137,8 +121,9 @@ function App() {
         setInvoiceToPrint({ ...selectedBuyer, ...payload, invoice_id: iData.invoice_id, buyer_name: selectedBuyer.name });
         alert('Invoice generated!');
         setSelectedBuyer({ name: '', gst_id: '', contact: '', address: '' });
-        setItems([{ description: '', quantity: 1, unit_price: 0, amount: 0 }]);
+        setItems([{ description: '', quantity: 1, unit: 'kg', unit_price: 0, amount: 0 }]);
         fetchInvoices();
+        fetchBuyers();
       }
     } catch (err) {
       alert('Failed to generate invoice');
@@ -159,7 +144,6 @@ function App() {
   const renderView = () => {
     switch(view) {
       case 'dashboard': return <Dashboard API_URL={API_URL} token={token} handleLogout={handleLogout} />;
-      case 'products': return <ProductCatalog API_URL={API_URL} token={token} />;
       case 'history': return <InvoiceHistory invoices={invoices} fetchInvoices={fetchInvoices} handleRePrint={handleRePrint} API_URL={API_URL} token={token} />;
       case 'new': return (
         <div>
@@ -171,7 +155,11 @@ function App() {
                 <label>Name</label>
                 <input list="buyers-list" value={selectedBuyer.name} onChange={e => {
                   const b = buyers.find(x => x.name === e.target.value);
-                  setSelectedBuyer(b ? b : { ...selectedBuyer, name: e.target.value });
+                  if (b) {
+                    setSelectedBuyer(b);
+                  } else {
+                    setSelectedBuyer({ ...selectedBuyer, name: e.target.value });
+                  }
                 }} />
                 <datalist id="buyers-list">{buyers.map(b => <option key={b.id} value={b.name} />)}</datalist>
               </div>
@@ -187,13 +175,21 @@ function App() {
                   <button className="remove-btn" onClick={() => handleRemoveItem(idx)}><Trash2 size={18} /></button>
                   <div className="form-group" style={{ marginBottom: '0.75rem' }}>
                     <label>Description</label>
-                    <input list="prod-list" value={item.description} onChange={e => handleItemChange(idx, 'description', e.target.value)} />
-                    <datalist id="prod-list">{products.map(p => <option key={p.id} value={p.name} />)}</datalist>
+                    <input value={item.description} onChange={e => handleItemChange(idx, 'description', e.target.value)} placeholder="e.g. Kolam Rice" />
                   </div>
                   <div className="item-card-row">
                     <div className="form-group" style={{ flex: 1 }}>
                       <label>Qty</label>
                       <input type="number" value={item.quantity} onChange={e => handleItemChange(idx, 'quantity', parseFloat(e.target.value))} />
+                    </div>
+                    <div className="form-group" style={{ flex: 1 }}>
+                      <label>Unit</label>
+                      <select value={item.unit} onChange={e => handleItemChange(idx, 'unit', e.target.value)}>
+                        <option value="kg">kg</option>
+                        <option value="ton">ton</option>
+                        <option value="pcs">pcs</option>
+                        <option value="bag">bag</option>
+                      </select>
                     </div>
                     <div className="form-group" style={{ flex: 1.5 }}>
                       <label>Rate</label>
@@ -235,7 +231,6 @@ function App() {
         <div className={`nav-item ${view === 'dashboard' ? 'active' : ''}`} onClick={() => setView('dashboard')}><LayoutDashboard size={20} /> Dashboard</div>
         <div className={`nav-item ${view === 'new' ? 'active' : ''}`} onClick={() => setView('new')}><FilePlus size={20} /> New Invoice</div>
         <div className={`nav-item ${view === 'history' ? 'active' : ''}`} onClick={() => setView('history')}><History size={20} /> History</div>
-        <div className={`nav-item ${view === 'products' ? 'active' : ''}`} onClick={() => setView('products')}><Package size={20} /> Products</div>
         <div className="nav-item" onClick={handleLogout} style={{ marginTop: 'auto', color: '#ff7675' }}><LogOut size={20} /> Logout</div>
       </div>
 

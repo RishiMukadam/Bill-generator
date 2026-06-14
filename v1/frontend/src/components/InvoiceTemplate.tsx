@@ -4,100 +4,182 @@ const InvoiceTemplate = forwardRef(({ invoice, companyInfo }, ref) => {
   if (!invoice) return null;
 
   return (
-    <div ref={ref} className="invoice-print" style={{ padding: '20px', minHeight: '1000px', display: 'flex', flexDirection: 'column', backgroundColor: 'white' }}>
-      {/* Yellow Header */}
-      <div className="print-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#ffd600', padding: '20px 30px', borderBottom: '5px solid #1a237e' }}>
-        <div className="logo-section" style={{ width: '150px', display: 'flex', justifyContent: 'flex-start' }}>
-          <img 
-            src="/logo.png" 
-            alt="Logo" 
-            style={{ width: '120px', height: '80px', objectFit: 'contain' }} 
-            onError={(e) => { e.target.style.display = 'none'; }} 
-          />
-        </div>
-        <div className="company-info" style={{ textAlign: 'right' }}>
-          <h1 style={{ margin: 0, color: '#1a237e', fontSize: '28px' }}>{companyInfo.name}</h1>
-          <p style={{ margin: '5px 0', fontWeight: 'bold' }}>GSTIN: {companyInfo.gst}</p>
-          <p style={{ margin: 0 }}>{companyInfo.address}</p>
-          <p style={{ margin: 0 }}>Phone: {companyInfo.phone}</p>
-        </div>
-      </div>
+    <div ref={ref} className="invoice-print" style={{ 
+      padding: '0', 
+      backgroundColor: 'white', 
+      minHeight: '100%',
+      position: 'relative'
+    }}>
+      {/* CSS for printing and watermark */}
+      <style>{`
+        @media print {
+          @page { size: A4; margin: 0; }
+          body { margin: 0; }
+          .invoice-print { padding: 0 !important; }
+        }
+        .watermark {
+          position: absolute;
+          top: 50%;
+          left: 50%;
+          transform: translate(-50%, -50%) rotate(-45deg);
+          font-size: 100px;
+          color: rgba(0, 0, 0, 0.05);
+          white-space: nowrap;
+          pointer-events: none;
+          z-index: 0;
+          text-align: center;
+        }
+        .watermark-img {
+          position: absolute;
+          top: 40%;
+          left: 50%;
+          transform: translate(-50%, -50%);
+          width: 500px;
+          opacity: 0.08;
+          pointer-events: none;
+          z-index: 0;
+        }
+        table { width: 100%; border-collapse: collapse; }
+        .page-header-space { height: 180px; }
+        .page-footer-space { height: 120px; }
+        .page-header {
+          position: fixed;
+          top: 0;
+          width: 100%;
+          background: #ffd600;
+          border-bottom: 5px solid #1a237e;
+          z-index: 10;
+        }
+        .page-footer {
+          position: fixed;
+          bottom: 0;
+          width: 100%;
+          background: #ffd600;
+          border-top: 5px solid #1a237e;
+          z-index: 10;
+        }
+        .content-body { padding: 20px 40px; position: relative; z-index: 1; }
+      `}</style>
 
-      <div style={{ padding: '40px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '40px' }}>
-          <div>
-            <h3 style={{ color: '#1a237e', marginBottom: '10px', borderBottom: '2px solid #ffd600', display: 'inline-block' }}>BILL TO</h3>
-            <p style={{ fontWeight: 'bold', fontSize: '16px' }}>{invoice.buyer_name || invoice.name}</p>
-            <p>GSTIN: {invoice.buyer_gst || invoice.gst_id || 'N/A'}</p>
-            <p>{invoice.address}</p>
-            <p>Contact: {invoice.contact}</p>
+      {/* Repeating Header */}
+      <div className="page-header">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px 40px' }}>
+          <div className="logo-section">
+            <img 
+              src="/logo.png" 
+              alt="Logo" 
+              style={{ width: '120px', height: '80px', objectFit: 'contain' }} 
+              onError={(e) => { e.target.style.display = 'none'; }} 
+            />
           </div>
-          <div style={{ textAlign: 'right' }}>
-            <h2 style={{ color: '#1a237e', margin: 0 }}>INVOICE</h2>
-            <p style={{ fontSize: '18px', fontWeight: 'bold', margin: '5px 0' }}>#{invoice.invoice_id}</p>
-            <p>Date: {new Date(invoice.date).toLocaleDateString()}</p>
-          </div>
-        </div>
-
-        <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: '20px' }}>
-          <thead>
-            <tr style={{ backgroundColor: '#1a237e', color: 'white' }}>
-              <th style={{ padding: '12px', textAlign: 'left' }}>Description</th>
-              <th style={{ padding: '12px', textAlign: 'center', width: '100px' }}>Qty</th>
-              <th style={{ padding: '12px', textAlign: 'right', width: '150px' }}>Rate</th>
-              <th style={{ padding: '12px', textAlign: 'right', width: '150px' }}>Amount</th>
-            </tr>
-          </thead>
-          <tbody>
-            {invoice.items && invoice.items.map((item, index) => (
-              <tr key={index} style={{ borderBottom: '1px solid #ddd' }}>
-                <td style={{ padding: '12px' }}>{item.description}</td>
-                <td style={{ padding: '12px', textAlign: 'center' }}>{item.quantity}</td>
-                <td style={{ padding: '12px', textAlign: 'right' }}>₹{parseFloat(item.unit_price).toFixed(2)}</td>
-                <td style={{ padding: '12px', textAlign: 'right' }}>₹{parseFloat(item.amount).toFixed(2)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '30px' }}>
-          <div style={{ width: '300px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0' }}>
-              <span>Subtotal:</span>
-              <span>₹{parseFloat(invoice.subtotal).toFixed(2)}</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0' }}>
-              <span>GST ({invoice.tax_rate}%):</span>
-              <span>₹{parseFloat(invoice.tax_amount).toFixed(2)}</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', padding: '15px 0', borderTop: '2px solid #1a237e', marginTop: '10px', fontWeight: 'bold', fontSize: '20px' }}>
-              <span>GRAND TOTAL:</span>
-              <span>₹{parseFloat(invoice.total_amount).toFixed(2)}</span>
-            </div>
-          </div>
-        </div>
-
-        <div style={{ marginTop: '100px', display: 'flex', justifyContent: 'space-between' }}>
-          <div style={{ fontSize: '10px', color: '#666' }}>
-            <p style={{ fontWeight: 'bold', marginBottom: '5px' }}>Terms & Conditions:</p>
-            <ol style={{ paddingLeft: '15px' }}>
-              <li>Goods once sold will not be taken back.</li>
-              <li>Subject to local jurisdiction.</li>
-            </ol>
-          </div>
-          <div style={{ textAlign: 'center' }}>
-            <div style={{ width: '200px', borderBottom: '1px solid black', marginBottom: '5px' }}></div>
-            <p style={{ fontWeight: 'bold' }}>Authorized Signatory</p>
-            <p>For {companyInfo.name}</p>
+          <div className="company-info" style={{ textAlign: 'right' }}>
+            <h1 style={{ margin: 0, color: '#1a237e', fontSize: '28px' }}>{companyInfo.name}</h1>
+            <p style={{ margin: '5px 0', fontWeight: 'bold' }}>GSTIN: {companyInfo.gst}</p>
+            <p style={{ margin: 0 }}>{companyInfo.address}</p>
+            <p style={{ margin: 0 }}>Phone: {companyInfo.phone}</p>
           </div>
         </div>
       </div>
 
-      {/* Yellow Footer */}
-      <div className="print-footer" style={{ marginTop: 'auto', backgroundColor: '#ffd600', padding: '20px', textAlign: 'center', borderTop: '5px solid #1a237e' }}>
-        <p style={{ fontWeight: 'bold', margin: 0 }}>Thank you for your business!</p>
-        <p style={{ margin: 0, fontSize: '10px' }}>Generated by Kirti Traders Bill System</p>
+      {/* Repeating Footer */}
+      <div className="page-footer">
+        <div style={{ padding: '15px 40px', textAlign: 'center' }}>
+          <p style={{ fontWeight: 'bold', margin: 0 }}>Thank you for your business!</p>
+          <p style={{ margin: 0, fontSize: '10px' }}>This is a computer-generated invoice and does not require a physical signature.</p>
+        </div>
       </div>
+
+      {/* Main Table for Pagination Control */}
+      <table>
+        <thead>
+          <tr><td><div className="page-header-space"></div></td></tr>
+        </thead>
+
+        <tbody>
+          <tr>
+            <td>
+              <div className="content-body">
+                {/* Watermark Logo */}
+                <img src="/logo.png" className="watermark-img" alt="" />
+                
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '30px' }}>
+                  <div>
+                    <h3 style={{ color: '#1a237e', marginBottom: '5px', borderBottom: '2px solid #ffd600', display: 'inline-block' }}>BILL TO</h3>
+                    <p style={{ fontWeight: 'bold', fontSize: '16px', margin: '5px 0' }}>{invoice.buyer_name || invoice.name}</p>
+                    <p style={{ margin: '2px 0' }}>GSTIN: {invoice.buyer_gst || invoice.gst_id || 'N/A'}</p>
+                    <p style={{ margin: '2px 0' }}>{invoice.address}</p>
+                    <p style={{ margin: '2px 0' }}>Contact: {invoice.contact}</p>
+                  </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <h2 style={{ color: '#1a237e', margin: 0 }}>TAX INVOICE</h2>
+                    <p style={{ fontSize: '18px', fontWeight: 'bold', margin: '5px 0' }}>#{invoice.invoice_id}</p>
+                    <p style={{ margin: '2px 0' }}>Date: {new Date(invoice.date).toLocaleDateString()}</p>
+                  </div>
+                </div>
+
+                <table style={{ border: '1px solid #ddd' }}>
+                  <thead>
+                    <tr style={{ backgroundColor: '#1a237e', color: 'white' }}>
+                      <th style={{ padding: '12px', textAlign: 'left', border: '1px solid #1a237e' }}>Description</th>
+                      <th style={{ padding: '12px', textAlign: 'center', width: '80px', border: '1px solid #1a237e' }}>Qty</th>
+                      <th style={{ padding: '12px', textAlign: 'center', width: '60px', border: '1px solid #1a237e' }}>Unit</th>
+                      <th style={{ padding: '12px', textAlign: 'right', width: '120px', border: '1px solid #1a237e' }}>Rate</th>
+                      <th style={{ padding: '12px', textAlign: 'right', width: '120px', border: '1px solid #1a237e' }}>Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {invoice.items && invoice.items.map((item, index) => (
+                      <tr key={index}>
+                        <td style={{ padding: '10px', border: '1px solid #ddd' }}>{item.description}</td>
+                        <td style={{ padding: '10px', textAlign: 'center', border: '1px solid #ddd' }}>{item.quantity}</td>
+                        <td style={{ padding: '10px', textAlign: 'center', border: '1px solid #ddd' }}>{item.unit || 'kg'}</td>
+                        <td style={{ padding: '10px', textAlign: 'right', border: '1px solid #ddd' }}>₹{parseFloat(item.unit_price).toFixed(2)}</td>
+                        <td style={{ padding: '10px', textAlign: 'right', border: '1px solid #ddd' }}>₹{parseFloat(item.amount).toFixed(2)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '30px' }}>
+                  <div style={{ width: '50%', fontSize: '11px', color: '#444' }}>
+                    <p style={{ fontWeight: 'bold', textDecoration: 'underline' }}>Terms & Conditions:</p>
+                    <ol style={{ paddingLeft: '15px', margin: '5px 0' }}>
+                      <li>Goods once sold will not be taken back or exchanged.</li>
+                      <li>Interest @18% p.a. will be charged if payment is not made within due date.</li>
+                      <li>Our responsibility ceases as soon as goods leave our premises.</li>
+                      <li>Subject to local jurisdiction.</li>
+                    </ol>
+                  </div>
+                  <div style={{ width: '40%' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0' }}>
+                      <span>Subtotal:</span>
+                      <span>₹{parseFloat(invoice.subtotal).toFixed(2)}</span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0' }}>
+                      <span>GST ({invoice.tax_rate}%):</span>
+                      <span>₹{parseFloat(invoice.tax_amount).toFixed(2)}</span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0', borderTop: '2px solid #1a237e', marginTop: '5px', fontWeight: 'bold', fontSize: '18px', color: '#1a237e' }}>
+                      <span>GRAND TOTAL:</span>
+                      <span>₹{parseFloat(invoice.total_amount).toFixed(2)}</span>
+                    </div>
+                    
+                    <div style={{ marginTop: '40px', textAlign: 'center' }}>
+                      <div style={{ height: '40px' }}></div>
+                      <p style={{ margin: 0, fontWeight: 'bold', fontSize: '12px' }}>Authorized Signatory</p>
+                      <p style={{ margin: 0, fontSize: '10px' }}>For {companyInfo.name}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+
+        <tfoot>
+          <tr><td><div className="page-footer-space"></div></td></tr>
+        </tfoot>
+      </table>
     </div>
   );
 });
