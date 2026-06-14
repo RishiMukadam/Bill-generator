@@ -1,11 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useReactToPrint } from 'react-to-print';
-import { FilePlus, History, LayoutDashboard, Plus, Trash2, Download, LogOut } from 'lucide-react';
+import { FilePlus, History, LayoutDashboard, Plus, Trash2, Download } from 'lucide-react';
 import InvoiceTemplate from './components/InvoiceTemplate';
 import Dashboard from './components/dashboard/Dashboard';
 import BottomNav from './components/layout/BottomNav';
 import InvoiceHistory from './components/history/InvoiceHistory';
-import Login from './components/auth/Login';
 import './App.css';
 
 const COMPANY_INFO = {
@@ -15,10 +14,11 @@ const COMPANY_INFO = {
   phone: '9270800135'
 };
 
-const API_URL = import.meta.env.VITE_API_URL ? `${import.meta.env.VITE_API_URL}/api` : 'http://localhost:5000/api';
+const API_URL = import.meta.env.VITE_API_URL 
+  ? `${import.meta.env.VITE_API_URL}/api` 
+  : `http://${window.location.hostname}:5000/api`;
 
 function App() {
-  const [token, setToken] = useState(localStorage.getItem('token'));
   const [view, setView] = useState('dashboard');
   const [buyers, setBuyers] = useState([]);
   const [invoices, setInvoices] = useState([]);
@@ -34,26 +34,13 @@ function App() {
   const handlePrint = useReactToPrint({ contentRef: componentRef });
 
   useEffect(() => {
-    if (token) {
-      fetchBuyers();
-      fetchInvoices();
-    }
-  }, [token]);
-
-  const authHeader = () => ({
-    'Authorization': `Bearer ${token}`,
-    'Content-Type': 'application/json'
-  });
-
-  const handleLogout = () => {
-    localStorage.removeItem('token');
-    setToken(null);
-  };
+    fetchBuyers();
+    fetchInvoices();
+  }, []);
 
   const fetchBuyers = async () => {
     try {
-      const res = await fetch(`${API_URL}/buyers`, { headers: authHeader() });
-      if (res.status === 401 || res.status === 403) return handleLogout();
+      const res = await fetch(`${API_URL}/buyers`);
       const data = await res.json();
       setBuyers(data);
     } catch (e) {}
@@ -61,8 +48,7 @@ function App() {
 
   const fetchInvoices = async () => {
     try {
-      const res = await fetch(`${API_URL}/invoices`, { headers: authHeader() });
-      if (res.status === 401 || res.status === 403) return handleLogout();
+      const res = await fetch(`${API_URL}/invoices`);
       const data = await res.json();
       setInvoices(data);
     } catch (e) {}
@@ -95,7 +81,7 @@ function App() {
     try {
       const bRes = await fetch(`${API_URL}/buyers`, {
         method: 'POST',
-        headers: authHeader(),
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(selectedBuyer)
       });
       const bData = await bRes.json();
@@ -112,7 +98,7 @@ function App() {
 
       const iRes = await fetch(`${API_URL}/invoices`, {
         method: 'POST',
-        headers: authHeader(),
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
       const iData = await iRes.json();
@@ -133,18 +119,16 @@ function App() {
   };
 
   const handleRePrint = async (id) => {
-    const res = await fetch(`${API_URL}/invoices/${id}`, { headers: authHeader() });
+    const res = await fetch(`${API_URL}/invoices/${id}`);
     const data = await res.json();
     setInvoiceToPrint(data);
     setTimeout(() => handlePrint(), 500);
   };
 
-  if (!token) return <Login setToken={setToken} API_URL={API_URL} />;
-
   const renderView = () => {
     switch(view) {
-      case 'dashboard': return <Dashboard API_URL={API_URL} token={token} handleLogout={handleLogout} />;
-      case 'history': return <InvoiceHistory invoices={invoices} fetchInvoices={fetchInvoices} handleRePrint={handleRePrint} API_URL={API_URL} token={token} />;
+      case 'dashboard': return <Dashboard API_URL={API_URL} />;
+      case 'history': return <InvoiceHistory invoices={invoices} fetchInvoices={fetchInvoices} handleRePrint={handleRePrint} API_URL={API_URL} />;
       case 'new': return (
         <div>
           <h1>New Invoice</h1>
@@ -231,15 +215,12 @@ function App() {
         <div className={`nav-item ${view === 'dashboard' ? 'active' : ''}`} onClick={() => setView('dashboard')}><LayoutDashboard size={20} /> Dashboard</div>
         <div className={`nav-item ${view === 'new' ? 'active' : ''}`} onClick={() => setView('new')}><FilePlus size={20} /> New Invoice</div>
         <div className={`nav-item ${view === 'history' ? 'active' : ''}`} onClick={() => setView('history')}><History size={20} /> History</div>
-        <div className="nav-item" onClick={handleLogout} style={{ marginTop: 'auto', color: '#ff7675' }}><LogOut size={20} /> Logout</div>
       </div>
 
       <div className="main-content">{renderView()}</div>
       <BottomNav view={view} setView={setView} />
 
-      <div style={{ display: 'none' }}>
-        <InvoiceTemplate ref={componentRef} invoice={invoiceToPrint} companyInfo={COMPANY_INFO} />
-      </div>
+      <InvoiceTemplate ref={componentRef} invoice={invoiceToPrint} companyInfo={COMPANY_INFO} />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Search, Printer, Trash2 } from 'lucide-react';
 
-const InvoiceHistory = ({ invoices, fetchInvoices, handleRePrint, API_URL, token }) => {
+const InvoiceHistory = ({ invoices, fetchInvoices, handleRePrint, API_URL }) => {
   const [searchQuery, setSearchQuery] = useState('');
 
   const filteredInvoices = invoices.filter(inv => 
@@ -12,10 +12,7 @@ const InvoiceHistory = ({ invoices, fetchInvoices, handleRePrint, API_URL, token
   const handleDelete = async (invoiceId) => {
     if (!window.confirm('Are you sure you want to delete this invoice?')) return;
     try {
-      await fetch(`${API_URL}/invoices/${invoiceId}`, { 
-        method: 'DELETE',
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
+      await fetch(`${API_URL}/invoices/${invoiceId}`, { method: 'DELETE' });
       fetchInvoices();
     } catch (err) {
       alert('Error deleting invoice');

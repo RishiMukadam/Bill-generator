@@ -305,11 +305,15 @@ button {
     margin-bottom: 1.5rem;
   }
   
+  /* Desktop layout for cards */
   .item-card {
-    display: none; /* Hide mobile cards on desktop */
+    display: block; 
+    border: 1px solid var(--border);
+    padding: 1.5rem;
+    margin-bottom: 1rem;
   }
 
-  .desktop-only { display: table-row; }
+  .desktop-only { display: flex; }
 }
 
 @media (max-width: 767px) {
@@ -343,11 +347,8 @@ button {
 }
 
 /* PDF Template Overrides */
-.invoice-print {
-  font-size: 12px !important;
-}
-
 @media print {
-  body { background: white; }
-  .app-container, .bottom-nav, .sidebar { display: none !important; }
+  .app-container, .bottom-nav, .sidebar { 
+    display: none !important; 
+  }
 }

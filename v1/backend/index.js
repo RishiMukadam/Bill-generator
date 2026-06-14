@@ -1,13 +1,10 @@
 const express = require('express');
 const cors = require('cors');
 const bodyParser = require('body-parser');
-const bcrypt = require('bcryptjs');
-const jwt = require('jsonwebtoken');
 const { createClient } = require('@supabase/supabase-js');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
-const JWT_SECRET = process.env.JWT_SECRET || 'kirti_secret_key_2024';
 
 // Supabase Configuration
 const SUPABASE_URL = process.env.SUPABASE_URL || 'https://ygkqlfdwpuqfcsvvsxat.supabase.co';
@@ -17,63 +14,14 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 app.use(cors());
 app.use(bodyParser.json());
 
-// Middleware to verify JWT
-const authenticateToken = (req, res, next) => {
-  const authHeader = req.headers['authorization'];
-  const token = authHeader && authHeader.split(' ')[1];
-
-  if (!token) return res.sendStatus(401);
-
-  jwt.verify(token, JWT_SECRET, (err, user) => {
-    if (err) return res.sendStatus(403);
-    req.user = user;
-    next();
-  });
-};
-
-// Login Route
-app.post('/api/login', async (req, res) => {
-  const { username, password } = req.body;
-  console.log('Login attempt for username:', username);
-  
-  try {
-    const { data: user, error } = await supabase
-      .from('admin')
-      .select('*')
-      .eq('username', username)
-      .single();
-
-    if (error) {
-      console.error('Supabase error during login:', error);
-      return res.status(401).json({ error: 'Invalid credentials' });
-    }
-
-    if (!user) {
-      console.log('User not found in Supabase');
-      return res.status(401).json({ error: 'Invalid credentials' });
-    }
-
-    const validPassword = bcrypt.compareSync(password, user.password);
-    console.log('Password valid:', validPassword);
-    
-    if (!validPassword) return res.status(401).json({ error: 'Invalid credentials' });
-
-    const token = jwt.sign({ id: user.id, username: user.username }, JWT_SECRET, { expiresIn: '24h' });
-    res.json({ token });
-  } catch (err) {
-    console.error('Catch block error during login:', err);
-    res.status(500).json({ error: err.message });
-  }
-});
-
-// Products API
-app.get('/api/products', authenticateToken, async (req, res) => {
+// Products API (Public)
+app.get('/api/products', async (req, res) => {
   const { data, error } = await supabase.from('products').select('*');
   if (error) return res.status(500).json({ error: error.message });
   res.json(data);
 });
 
-app.post('/api/products', authenticateToken, async (req, res) => {
+app.post('/api/products', async (req, res) => {
   const { name, description, default_price } = req.body;
   if (!name) return res.status(400).json({ error: 'Product name is required' });
 
@@ -87,7 +35,7 @@ app.post('/api/products', authenticateToken, async (req, res) => {
     if (error) return res.status(500).json({ error: error.message });
     res.json({ message: 'Product updated' });
   } else {
-    const { data, error } = await supabase
+    const { error } = await supabase
       .from('products')
       .insert([{ name, description, default_price }]);
     if (error) return res.status(500).json({ error: error.message });
@@ -95,8 +43,8 @@ app.post('/api/products', authenticateToken, async (req, res) => {
   }
 });
 
-// Stats API
-app.get('/api/stats', authenticateToken, async (req, res) => {
+// Stats API (Public)
+app.get('/api/stats', async (req, res) => {
   try {
     const { count: invoiceCount } = await supabase.from('invoices').select('*', { count: 'exact', head: true });
     const { data: invoices } = await supabase.from('invoices').select('total_amount');
@@ -114,14 +62,14 @@ app.get('/api/stats', authenticateToken, async (req, res) => {
   }
 });
 
-// Buyers API
-app.get('/api/buyers', authenticateToken, async (req, res) => {
+// Buyers API (Public)
+app.get('/api/buyers', async (req, res) => {
   const { data, error } = await supabase.from('buyers').select('*');
   if (error) return res.status(500).json({ error: error.message });
   res.json(data);
 });
 
-app.post('/api/buyers', authenticateToken, async (req, res) => {
+app.post('/api/buyers', async (req, res) => {
   const { name, gst_id, contact, address } = req.body;
   if (!name) return res.status(400).json({ error: 'Name is required' });
 
@@ -144,8 +92,8 @@ app.post('/api/buyers', authenticateToken, async (req, res) => {
   }
 });
 
-// Invoices API
-app.get('/api/invoices', authenticateToken, async (req, res) => {
+// Invoices API (Public)
+app.get('/api/invoices', async (req, res) => {
   const { data, error } = await supabase
     .from('invoices')
     .select(`
@@ -156,7 +104,6 @@ app.get('/api/invoices', authenticateToken, async (req, res) => {
 
   if (error) return res.status(500).json({ error: error.message });
   
-  // Format for frontend
   const formattedData = data.map(inv => ({
     ...inv,
     buyer_name: inv.buyers?.name,
@@ -166,7 +113,7 @@ app.get('/api/invoices', authenticateToken, async (req, res) => {
   res.json(formattedData);
 });
 
-app.get('/api/invoices/:id', authenticateToken, async (req, res) => {
+app.get('/api/invoices/:id', async (req, res) => {
   const { data: invoice, error: invError } = await supabase
     .from('invoices')
     .select(`*, buyers (*)`)
@@ -193,38 +140,37 @@ app.get('/api/invoices/:id', authenticateToken, async (req, res) => {
   });
 });
 
-app.post('/api/invoices', authenticateToken, async (req, res) => {
+const generateInvoiceId = async (dateStr) => {
+  const { data: lastInv } = await supabase
+    .from('invoices')
+    .select('invoice_id')
+    .like('invoice_id', `${dateStr}%`)
+    .order('invoice_id', { ascending: false })
+    .limit(1);
+
+  let suffix = 1;
+  if (lastInv && lastInv.length > 0) {
+    const lastSuffix = parseInt(lastInv[0].invoice_id.slice(-2));
+    suffix = lastSuffix + 1;
+  }
+  const aa = suffix.toString().padStart(2, '0');
+  return `${dateStr}${aa}`;
+};
+
+app.post('/api/invoices', async (req, res) => {
   const { date, buyer_id, items, subtotal, tax_rate, tax_amount, total_amount } = req.body;
-  
   const dateObj = new Date(date);
   const dateStr = dateObj.toISOString().split('T')[0].replace(/-/g, '');
 
   try {
-    // Generate Invoice ID
-    const { data: lastInv } = await supabase
-      .from('invoices')
-      .select('invoice_id')
-      .like('invoice_id', `${dateStr}%`)
-      .order('invoice_id', { ascending: false })
-      .limit(1)
-      .single();
+    const invoice_id = await generateInvoiceId(dateStr);
 
-    let suffix = 1;
-    if (lastInv) {
-      const lastSuffix = parseInt(lastInv.invoice_id.slice(-2));
-      suffix = lastSuffix + 1;
-    }
-    const aa = suffix.toString().padStart(2, '0');
-    const invoice_id = `${dateStr}${aa}`;
-
-    // Insert Invoice
     const { error: invErr } = await supabase.from('invoices').insert([{
       invoice_id, date, buyer_id, subtotal, tax_rate, tax_amount, total_amount
     }]);
 
     if (invErr) throw invErr;
 
-    // Insert Items
     const itemsToInsert = items.map(item => ({
       invoice_id,
       description: item.description,
@@ -243,14 +189,11 @@ app.post('/api/invoices', authenticateToken, async (req, res) => {
   }
 });
 
-app.delete('/api/invoices/:id', authenticateToken, async (req, res) => {
+app.delete('/api/invoices/:id', async (req, res) => {
   const invoice_id = req.params.id;
   try {
-    // Items will be deleted automatically if CASCADE is set, 
-    // but we'll do it manually to be safe with Supabase default settings
     await supabase.from('invoice_items').delete().eq('invoice_id', invoice_id);
     const { error } = await supabase.from('invoices').delete().eq('invoice_id', invoice_id);
-    
     if (error) throw error;
     res.json({ message: 'Invoice deleted successfully' });
   } catch (err) {

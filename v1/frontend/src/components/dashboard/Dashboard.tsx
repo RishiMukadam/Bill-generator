@@ -1,28 +1,20 @@
 import React, { useEffect, useState } from 'react';
-import { FileText, Users, IndianRupee, LogOut } from 'lucide-react';
+import { FileText, Users, IndianRupee } from 'lucide-react';
 
-const Dashboard = ({ API_URL, token, handleLogout }) => {
+const Dashboard = ({ API_URL }) => {
   const [stats, setStats] = useState({ totalInvoices: 0, totalRevenue: 0, totalBuyers: 0 });
 
   useEffect(() => {
-    fetch(`${API_URL}/stats`, {
-      headers: { 'Authorization': `Bearer ${token}` }
-    })
-      .then(res => {
-        if (res.status === 401 || res.status === 403) return handleLogout();
-        return res.json();
-      })
+    fetch(`${API_URL}/stats`)
+      .then(res => res.json())
       .then(data => data && setStats(data))
       .catch(err => console.error('Stats fetch error', err));
-  }, [API_URL, token, handleLogout]);
+  }, [API_URL]);
 
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
         <h1>Business Overview</h1>
-        <button className="btn-danger desktop-only" onClick={handleLogout} style={{ display: 'none' }}>
-          <LogOut size={18} /> Logout
-        </button>
       </div>
       
       <div className="stats-grid">
@@ -46,7 +38,7 @@ const Dashboard = ({ API_URL, token, handleLogout }) => {
       <div className="card">
         <h3>Quick Actions</h3>
         <p style={{ color: '#636e72', fontSize: '0.9rem' }}>
-          Welcome back! Use the bottom navigation to generate new bills, manage your products, or view transaction history.
+          Welcome back! Use the bottom navigation to generate new bills or view transaction history.
         </p>
       </div>
     </div>
