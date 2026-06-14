@@ -1,0 +1,31 @@
+services:
+  # 1. The Backend (Brain)
+  - type: web
+    name: kirti-bills-backend
+    env: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm install
+    startCommand: node index.js
+    envVars:
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SUPABASE_URL
+        value: https://ygkqlfdwpuqfcsvvsxat.supabase.co
+      - key: SUPABASE_KEY
+        value: sb_publishable_1lQJKmrv7ghXn19XTGBBBA_p_dqfk4M
+
+  # 2. The Frontend (Face)
+  - type: static
+    name: kirti-bills-frontend
+    env: static
+    plan: free
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    publishDir: dist
+    envVars:
+      - key: VITE_API_URL
+        fromService:
+          type: web
+          name: kirti-bills-backend
+          property: host
